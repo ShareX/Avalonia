@@ -7,8 +7,8 @@ namespace Avalonia.Skia;
 
 internal sealed class StreamGeometryBuilder : IStreamGeometryBuilder
 {
-    private readonly SKPath _strokePath;
-    private SKPath? _fillPath;
+    private readonly SKPathBuilder _strokeBuilder;
+    private SKPathBuilder? _fillBuilder;
     private bool _isFilled;
     private Point _startPoint;
     private bool _isFigureBroken;
@@ -19,31 +19,36 @@ internal sealed class StreamGeometryBuilder : IStreamGeometryBuilder
         switch (source)
         {
             case null:
-                _strokePath = CreateEmptyPath();
-                _fillPath = _strokePath;
+                _strokeBuilder = CreateEmptyBuilder();
+                _fillBuilder = _strokeBuilder;
                 break;
             case GeometryImpl geometry:
-                _strokePath = geometry.StrokePath.Clone() ?? CreateEmptyPath();
-                _fillPath = ReferenceEquals(geometry.StrokePath, geometry.FillPath) ? _strokePath : geometry.FillPath.Clone();
+                _strokeBuilder = geometry.StrokePath is { } stroke ? new SKPathBuilder(stroke) : CreateEmptyBuilder();
+                _fillBuilder = ReferenceEquals(geometry.StrokePath, geometry.FillPath)
+                    ? _strokeBuilder
+                    : geometry.FillPath is { } fill ? new SKPathBuilder(fill) : null;
                 break;
             default:
                 throw new ArgumentException("The geometry wasn't created by the Skia render interface.", nameof(source));
         }
     }
 
-    private SKPath Stroke
-        => _strokePath;
+    private SKPathBuilder Stroke
+        => _strokeBuilder;
 
-    private SKPath Fill
-        => _fillPath ??= new();
+    private SKPathBuilder Fill
+        => _fillBuilder ??= new();
 
     private bool Duplicate
-        => _isFilled && !ReferenceEquals(_fillPath, Stroke);
+        => _isFilled && !ReferenceEquals(_fillBuilder, Stroke);
 
     private void EnsureSeparateFillPath()
     {
-        if (ReferenceEquals(Stroke, _fillPath))
-            _fillPath = Stroke.Clone();
+        if (ReferenceEquals(Stroke, _fillBuilder))
+        {
+            using var snapshot = Stroke.Snapshot();
+            _fillBuilder = new SKPathBuilder(snapshot);
+        }
     }
 
     private void BreakFigure()
@@ -56,12 +61,12 @@ internal sealed class StreamGeometryBuilder : IStreamGeometryBuilder
     }
 
     /// <summary>
-    /// Create new empty <see cref="SKPath"/>.
+    /// Create new empty <see cref="SKPathBuilder"/>.
     /// </summary>
-    /// <returns>Empty <see cref="SKPath"/></returns>
-    private static SKPath CreateEmptyPath()
+    /// <returns>Empty <see cref="SKPathBuilder"/></returns>
+    private static SKPathBuilder CreateEmptyBuilder()
     {
-        return new SKPath
+        return new SKPathBuilder
         {
             FillType = SKPathFillType.EvenOdd
         };
@@ -74,12 +79,16 @@ internal sealed class StreamGeometryBuilder : IStreamGeometryBuilder
             throw new InvalidOperationException("The geometry has already been built.");
 
         _built = true;
-        return new SimpleGeometryImpl(_strokePath, _fillPath);
+        var strokePath = _strokeBuilder.Detach();
+        var fillPath = ReferenceEquals(_fillBuilder, _strokeBuilder) ? strokePath : _fillBuilder?.Detach();
+        return new SimpleGeometryImpl(strokePath, fillPath);
     }
 
     /// <inheritdoc />
     public void Dispose()
     {
+        _strokeBuilder.Dispose();
+        _fillBuilder?.Dispose();
     }
 
     /// <inheritdoc />
