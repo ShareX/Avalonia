@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'NuGet package version (for example 12.1.7-sharex.1)'
+        description: 'NuGet package version (for example 12.2.1-sharex.1)'
         required: true
-        default: '12.1.7-sharex.1'
+        default: '12.2.1-sharex.1'
 
 permissions:
   contents: read
