@@ -1,18 +1,17 @@
 name: Publish ShareX Avalonia Packages
 
+# Push a tag such as 12.1.7-sharex.2 to build that version and attach the packages to a
+# GitHub release. Release files download without signing in; GitHub Packages needs a token.
 on:
-  workflow_dispatch:
-    inputs:
-      version:
-        description: 'NuGet package version (for example 12.1.7-sharex.1)'
-        required: true
-        default: '12.1.7-sharex.1'
+  push:
+    tags:
+      - '*-sharex.*'
 
 permissions:
   contents: read
-  packages: write
 
 env:
+  PACKAGE_VERSION: ${{ github.ref_name }}
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
   DOTNET_NOLOGO: 1
@@ -46,9 +45,12 @@ jobs:
           path: artifacts/native/Release/libAvalonia.Native.OSX.dylib
 
   pack-and-publish:
-    name: Pack Desktop Packages (${{ github.event.inputs.version }})
+    name: Pack Desktop Packages (${{ github.ref_name }})
     needs: native-macos
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      packages: write
 
     steps:
       - name: Checkout
@@ -75,13 +77,30 @@ jobs:
             --configuration Release \
             --pack-desktop-only \
             --skip-tests \
-            --force-nuget-version "${{ github.event.inputs.version }}"
+            --force-nuget-version "$PACKAGE_VERSION"
+
+      - name: Require the macOS library in Avalonia.Native
+        run: |
+          unzip -l "artifacts/nuget/Avalonia.Native.$PACKAGE_VERSION.nupkg" |
+            grep -F 'runtimes/osx/native/libAvaloniaNative.dylib'
 
       - name: Upload NuGet artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: sharex-avalonia-${{ github.event.inputs.version }}
+          name: sharex-avalonia-${{ github.ref_name }}
           path: artifacts/nuget/*.nupkg
+
+      - name: Attach packages to the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          zip_name="sharex-avalonia-$PACKAGE_VERSION.zip"
+          mkdir -p release
+          (cd artifacts/nuget && zip -q -X "../../release/$zip_name" *."$PACKAGE_VERSION".nupkg)
+          (cd release && sha256sum "$zip_name" > "$zip_name.sha256")
+          gh release create "$PACKAGE_VERSION" release/* \
+            --verify-tag --prerelease --title "ShareX Avalonia $PACKAGE_VERSION" \
+            --notes "Avalonia desktop NuGet packages for XerahS, built from commit $GITHUB_SHA."
 
       - name: Publish to GitHub Packages
         env:

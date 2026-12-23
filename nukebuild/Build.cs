@@ -128,7 +128,15 @@ partial class Build : NukeBuild
             buildDir.DeleteDirectory();
         }
 
-        CleanDirectory(Parameters.ArtifactsDir);
+        // FORK PATCH: keep artifacts/native. The macOS library is built on another machine and
+        // downloaded there before packing; without it Avalonia.Native has no macOS runtime.
+        Parameters.ArtifactsDir.CreateDirectory();
+        foreach (var child in Parameters.ArtifactsDir.GetDirectories())
+        {
+            if (child.Name != "native")
+                child.DeleteDirectory();
+        }
+
         CleanDirectory(Parameters.NugetIntermediateRoot);
         CleanDirectory(Parameters.NugetRoot);
         CleanDirectory(Parameters.ZipRoot);
