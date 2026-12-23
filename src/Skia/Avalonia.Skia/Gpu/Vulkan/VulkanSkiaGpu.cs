@@ -45,6 +45,8 @@ internal class VulkanSkiaGpu : ISkiaGpu
                 VkDevice = device.Handle,
                 VkQueue = device.MainQueueHandle,
                 GraphicsQueueIndex = device.GraphicsQueueFamilyIndex,
+                // SkiaSharp 4 refuses a context that doesn't state at least Vulkan 1.1
+                MaxAPIVersion = (1u << 22) | (1u << 12),
                 GetProcedureAddress = GetProcAddressWrapper
             };
 
