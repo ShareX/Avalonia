@@ -207,7 +207,9 @@ partial class WindowImpl
                     Math.Min(480, Parent.MaxAutoSizeHint.Height));
             }
 
-            _surfaceProxy.SetPendingAckSerial(initialBatch.Serial);
+            // No serial means the surface ended before its first configure.
+            if (initialBatch.Serial != 0)
+                _surfaceProxy.SetPendingAckSerial(initialBatch.Serial);
 
             if (Parent._shadowExtents != default)
                 _surfaceProxy.SetShadowExtents(Parent._shadowExtents);

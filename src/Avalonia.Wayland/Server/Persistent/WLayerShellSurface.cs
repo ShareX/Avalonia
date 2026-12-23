@@ -230,9 +230,21 @@ internal sealed class WLayerShellSurface : WXdgShellSurface, IWLayerSurface
         return maxSize ?? new Size(800, 600);
     }
 
+    /// <summary>
+    /// Ends the UI thread's wait for the first configure when the compositor closes the
+    /// surface, or the connection drops, before that configure arrives. The placeholder
+    /// batch has no serial, so nothing is acknowledged for it.
+    /// </summary>
+    private void EndInitialConfigureWait()
+    {
+        if (!_basicInitCompletedTcs.Task.IsCompleted)
+            _basicInitCompletedTcs.TrySetResult(new XdgConfigureBatch { MaxSize = CalculateFallbackMaxSize() });
+    }
+
     public override void OnDisconnected()
     {
         EventSink.OnKeyboardLeave();
+        EndInitialConfigureWait();
         _layerSurface?.Destroy();
         _layerSurface?.Dispose();
         _layerSurface = null;
@@ -256,7 +268,10 @@ internal sealed class WLayerShellSurface : WXdgShellSurface, IWLayerSurface
             p.OnConfigureBatchComplete(serial);
         }
 
-        protected override void Closed(ZwlrLayerSurfaceV1 eventSender) =>
+        protected override void Closed(ZwlrLayerSurfaceV1 eventSender)
+        {
             p._layerEventSink.OnClose();
+            p.EndInitialConfigureWait();
+        }
     }
 }
