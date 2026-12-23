@@ -17,36 +17,8 @@ env:
   DOTNET_NOLOGO: 1
 
 jobs:
-  native-macos:
-    name: Build macOS Native Dylib
-    runs-on: macos-26
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          submodules: recursive
-
-      - name: Install .NET
-        uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: 8.0.x
-          global-json-file: global.json
-
-      - name: Build AvaloniaNative dylib
-        run: ./build.sh --target CompileNative --configuration Release
-
-      - name: Upload macOS Native Dylib
-        uses: actions/upload-artifact@v7
-        with:
-          name: native-macos
-          path: artifacts/native/Release/libAvalonia.Native.OSX.dylib
-
   pack-and-publish:
     name: Pack Desktop Packages (${{ github.ref_name }})
-    needs: native-macos
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -64,11 +36,21 @@ jobs:
           dotnet-version: 8.0.x
           global-json-file: global.json
 
-      - name: Download macOS Native Dylib
-        uses: actions/download-artifact@v7
-        with:
-          name: native-macos
-          path: artifacts/native/Release
+      # The fork does not change native/, so the macOS library is the one from the upstream release
+      # it is based on. Change both values when the fork moves to a new upstream version. If a patch
+      # ever touches native/, build the library on a macOS runner instead (target CompileNative).
+      - name: Get the macOS library from upstream Avalonia
+        env:
+          UPSTREAM_VERSION: 12.1.6
+          UPSTREAM_SHA256: 080a0cb7555967509c51a946728a48b42334ab75af05898bea93dab3f0dca5fc
+        run: |
+          package="$RUNNER_TEMP/avalonia.native.nupkg"
+          curl -sSfL --retry 3 -o "$package" \
+            "https://api.nuget.org/v3-flatcontainer/avalonia.native/$UPSTREAM_VERSION/avalonia.native.$UPSTREAM_VERSION.nupkg"
+          echo "$UPSTREAM_SHA256  $package" | sha256sum --check
+          mkdir -p artifacts/native/Release
+          unzip -p "$package" runtimes/osx/native/libAvaloniaNative.dylib \
+            > artifacts/native/Release/libAvalonia.Native.OSX.dylib
 
       - name: Pack ShareX Avalonia NuGet packages
         run: |
