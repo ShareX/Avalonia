@@ -1,6 +1,6 @@
 name: Publish ShareX Avalonia Packages
 
-# Push a tag such as 12.1.7-sharex.2 to build that version and attach the packages to a
+# Push a tag such as 12.2.3-sharex.1 to build that version and attach the packages to a
 # GitHub release. Release files download without signing in; GitHub Packages needs a token.
 on:
   push:
@@ -41,8 +41,8 @@ jobs:
       # ever touches native/, build the library on a macOS runner instead (target CompileNative).
       - name: Get the macOS library from upstream Avalonia
         env:
-          UPSTREAM_VERSION: 12.1.6
-          UPSTREAM_SHA256: 080a0cb7555967509c51a946728a48b42334ab75af05898bea93dab3f0dca5fc
+          UPSTREAM_VERSION: 12.2.2
+          UPSTREAM_SHA256: b35cbaa88286b5e41d47a135ae275c33f38567ca3b3fdf982ee2abeb7872b70c
         run: |
           package="$RUNNER_TEMP/avalonia.native.nupkg"
           curl -sSfL --retry 3 -o "$package" \
